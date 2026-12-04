@@ -2,8 +2,7 @@ name: build
 on:
   push:
     branches: [main]
-    tags: ['v*']
-  workflow_dispatch:
+  workflow_dispatch:   # Actions 탭에서 "Run workflow" = 릴리즈 발행
 
 permissions:
   contents: write
@@ -15,22 +14,19 @@ jobs:
       - uses: actions/checkout@v4
       - name: Build app
         run: |
-          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
-            ./build.sh "${GITHUB_REF_NAME#v}"
-          else
-            ./build.sh
-          fi
+          echo "VER=$(cat VERSION)" >> "$GITHUB_ENV"
+          ./build.sh
       - name: Zip app
-        run: ditto -c -k --keepParent ThumbPack.app "ThumbPack-${GITHUB_REF_NAME//\//-}.zip"
+        run: ditto -c -k --keepParent ThumbPack.app "ThumbPack-v$(cat VERSION).zip"
       - name: Upload build
         uses: actions/upload-artifact@v4
         with:
           name: ThumbPack
-          path: ThumbPack-*.zip
+          path: ThumbPack-v*.zip
       - name: Publish release
-        if: startsWith(github.ref, 'refs/tags/v')
+        if: github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "$GITHUB_REF_NAME" "ThumbPack-${GITHUB_REF_NAME}.zip" \
-            --title "ThumbPack ${GITHUB_REF_NAME}" --generate-notes
+          gh release create "v$VER" "ThumbPack-v$VER.zip" --target "$GITHUB_SHA" \
+            --title "ThumbPack v$VER" --generate-notes
