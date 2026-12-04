@@ -1,0 +1,36 @@
+name: build
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build app
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/v* ]]; then
+            ./build.sh "${GITHUB_REF_NAME#v}"
+          else
+            ./build.sh
+          fi
+      - name: Zip app
+        run: ditto -c -k --keepParent ThumbPack.app "ThumbPack-${GITHUB_REF_NAME//\//-}.zip"
+      - name: Upload build
+        uses: actions/upload-artifact@v4
+        with:
+          name: ThumbPack
+          path: ThumbPack-*.zip
+      - name: Publish release
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" "ThumbPack-${GITHUB_REF_NAME}.zip" \
+            --title "ThumbPack ${GITHUB_REF_NAME}" --generate-notes
